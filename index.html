@@ -1,101 +1,417 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dynamic Calendar Interface</title>
+    <title>Dynamic LED Calendar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    <div class="toast-container" id="toastContainer"></div>
-    <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">🌙</button>
-
-    <div class="calendar-card">
-        <div class="event-banner" id="eventBanner">
-            <div class="event-banner-title" id="bannerTitle">Event</div>
-            <div class="event-banner-text" id="bannerText">No remarks added yet.</div>
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+    <div class="event-tooltip" id="eventTooltip" role="tooltip" aria-hidden="true">
+        <span class="event-tooltip-dot" id="eventTooltipDot"></span>
+        <div class="event-tooltip-body">
+            <span class="event-tooltip-label" id="eventTooltipLabel"></span>
+            <span class="event-tooltip-text" id="eventTooltipText"></span>
         </div>
+    </div>
 
-        <div class="header">
-            <h2 id="currentMonthDisplay">Loading...</h2>
-            <div class="header-controls">
-                <button class="toggle-btn" id="multiSelectBtn" onclick="toggleMultiSelect()">Select Multiple</button>
-                <a class="toggle-btn page-link" href="admin.html">Admin Panel</a>
-                <div class="nav-buttons">
-                    <button class="nav-btn" onclick="changeMonth(-1)">&lt;</button>
-                    <button class="nav-btn" onclick="changeMonth(1)">&gt;</button>
+    <div class="app-shell">
+        <header class="top-bar">
+            <div class="brand-group">
+                <div class="brand-mark" aria-hidden="true">✦</div>
+                <div>
+                    <h1 class="brand-title">Dynamic LED Calendar</h1>
+                    <div class="brand-subtitle">Live hardware &amp; event synchronization</div>
                 </div>
             </div>
-        </div>
 
-        <div class="config-section" style="border-top: none; padding-top: 0;">
-            <div class="config-title">Select Day (Lights)</div>
-            <div class="grid-days" id="daysGridContainer"></div>
-        </div>
+            <div class="top-actions">
+                <button type="button" class="today-pill" id="todayDatePill" onclick="goToToday()"
+                    title="Jump to today"></button>
+                <button type="button" class="sync-queue-pill" id="pendingSyncBtn" onclick="flushPendingQueue()" hidden title="Click to retry pending offline edits">0 pending</button>
+                <div class="status-badge connecting" id="wsStatus">Connecting...</div>
+                <a class="pill-btn" href="admin.html">Admin Panel</a>
+                <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" aria-label="Toggle color theme"
+                    title="Toggle color theme">🌙</button>
+            </div>
+        </header>
 
-        <div class="config-section">
-            <div class="config-title" style="text-align: center; margin-bottom: 10px;">Dates</div>
-            <div class="grid-days-header" id="daysHeader"></div>
-            <div class="grid-dates" id="datesContainer"></div>
-        </div>
+        <main class="calendar-card">
+            <div class="event-banner" id="eventBanner" role="status">
+                <div class="event-banner-left">
+                    <span class="banner-color-dot" id="bannerDot"></span>
+                    <div style="min-width: 0;">
+                        <div class="event-banner-title" id="bannerTitle">Event</div>
+                        <div class="event-banner-text" id="bannerText">No remarks added yet.</div>
+                    </div>
+                </div>
+                <button class="banner-close-btn" onclick="hideEventBanner()" aria-label="Dismiss banner"
+                    title="Dismiss">&times;</button>
+            </div>
 
-        <div class="config-section">
-            <div class="config-title">Select Month (Lights)</div>
-            <div class="grid-months" id="monthsContainer"></div>
-        </div>
+            <div class="header">
+                <div class="month-heading-group">
+                    <h2 class="sr-only-heading" id="currentMonthDisplay">Loading...</h2>
+                    <div class="month-picker-inline">
+                        <select class="header-select" id="monthSelect" aria-label="Select month"></select>
+                        <select class="header-select" id="yearSelect" aria-label="Select year"></select>
+                    </div>
+                    <button class="today-btn" id="todayBtn" onclick="goToToday()"
+                        title="Jump to current month">Today</button>
+                </div>
+
+                <div class="header-controls">
+                    <button class="pill-btn" id="multiSelectBtn" onclick="toggleMultiSelect()">Select Multiple</button>
+                    <div class="nav-buttons">
+                        <button class="nav-btn" onclick="changeMonth(-1)" aria-label="Previous month"
+                            title="Previous month (Left arrow)">&lsaquo;</button>
+                        <button class="nav-btn" onclick="changeMonth(1)" aria-label="Next month"
+                            title="Next month (Right arrow)">&rsaquo;</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View Switcher & Smart Tools Bar -->
+            <div class="view-bar">
+                <div class="view-tabs" role="tablist" aria-label="Calendar views">
+                    <button type="button" class="view-tab active" data-view="board" onclick="switchView('board', this)">Board</button>
+                    <button type="button" class="view-tab" data-view="agenda" onclick="switchView('agenda', this)">Agenda</button>
+                    <button type="button" class="view-tab" data-view="year" onclick="switchView('year', this)">Year Wall</button>
+                </div>
+
+                <div class="tools-actions">
+                    <button type="button" class="pill-btn" id="mirrorToggleBtn" onclick="toggleHardwareMirror()">Board Mirror</button>
+                    <button type="button" class="pill-btn" id="brushPaintBtn" onclick="toggleBrushPaintMode()">Brush Paint</button>
+                    <button type="button" class="pill-btn is-highlight" id="studioBtn" onclick="openStudioModal('scenes')">Scenes &amp; Tools</button>
+                    <button type="button" class="pill-btn" id="undoBtn" onclick="undoLastAction()" disabled title="Undo last change">Undo</button>
+                </div>
+            </div>
+
+            <!-- Live Virtual Hardware Board Mirror -->
+            <section class="hardware-frame" id="hardwareMirror" hidden aria-label="ESP32 hardware LED mirror">
+                <div class="hw-header">
+                    <div class="hw-title-wrap">
+                        <span class="hw-badge" id="hwFeedBadge">ESP32 Live Feed</span>
+                        <span class="hw-title" id="hwTitle">Hardware Frame Preview</span>
+                    </div>
+                    <div class="hw-controls">
+                        <button type="button" class="hw-mini-btn" id="ambientGlowBtn" onclick="toggleAmbientGlow()">Ambient Glow</button>
+                        <button type="button" class="hw-mini-btn" onclick="refreshHardwareMirror()">Sync Feed</button>
+                    </div>
+                </div>
+                <div class="hw-rows">
+                    <div>
+                        <div class="hw-row-label">Weekdays (7 LEDs)</div>
+                        <div class="hw-leds-wrap hw-days-row" id="hwDaysRow"></div>
+                    </div>
+                    <div>
+                        <div class="hw-row-label">Dates (31 LEDs)</div>
+                        <div class="hw-leds-wrap hw-dates-row" id="hwDatesRow"></div>
+                    </div>
+                    <div>
+                        <div class="hw-row-label">Months (12 LEDs)</div>
+                        <div class="hw-leds-wrap hw-months-row" id="hwMonthsRow"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 1: BOARD (GRID) -->
+            <div class="view-pane" id="boardViewPane">
+                <section class="config-section config-section-first section-block">
+                    <div class="section-header-row">
+                        <div class="config-title">Select Day (Lights)</div>
+                        <span class="section-badge" id="daysCountBadge">0 active</span>
+                    </div>
+                    <div class="grid-days" id="daysGridContainer"></div>
+                </section>
+
+                <section class="config-section section-block">
+                    <div class="section-header-row">
+                        <div class="config-title">Dates</div>
+                        <span class="section-badge" id="datesCountBadge">0 active</span>
+                    </div>
+                    <div class="grid-days-header" id="daysHeader"></div>
+                    <div class="grid-dates" id="datesContainer"></div>
+                </section>
+
+                <section class="config-section section-block">
+                    <div class="section-header-row">
+                        <div class="config-title">Select Month (Lights)</div>
+                        <span class="section-badge" id="monthsCountBadge">0 active</span>
+                    </div>
+                    <div class="grid-months" id="monthsContainer"></div>
+                </section>
+
+                <section class="config-section section-block">
+                    <div class="section-header-row">
+                        <div class="config-title">Active Lights &amp; Remarks (Current View)</div>
+                        <span class="section-badge" id="summaryCountBadge">0 items</span>
+                    </div>
+                    <div class="summary-list" id="summaryList">
+                        <div class="summary-empty">Loading active lights...</div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- VIEW 2: AGENDA TIMELINE -->
+            <div class="view-pane" id="agendaViewPane" hidden>
+                <section class="config-section config-section-first section-block">
+                    <div class="section-header-row">
+                        <div class="config-title">Agenda Timeline (Current Month &amp; Year)</div>
+                        <span class="section-badge" id="agendaCountBadge">0 events</span>
+                    </div>
+                    <div class="agenda-list" id="agendaList"></div>
+                </section>
+            </div>
+
+            <!-- VIEW 3: YEAR-AT-A-GLANCE PIXEL WALL -->
+            <div class="view-pane" id="yearViewPane" hidden>
+                <section class="config-section config-section-first section-block">
+                    <div class="section-header-row">
+                        <div class="config-title" id="yearWallTitle">Year Pixel Wall</div>
+                        <span class="section-badge" id="yearWallCountBadge">0 lit dates</span>
+                    </div>
+                    <div class="year-wall-grid" id="yearWallGrid"></div>
+                </section>
+            </div>
+        </main>
+
+        <footer class="shortcuts-bar" aria-label="Keyboard shortcuts">
+            <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> Switch month</span>
+            <span><kbd>Enter</kbd> Save remark</span>
+            <span><kbd>Esc</kbd> Close panel</span>
+        </footer>
     </div>
 
     <!-- Single Edit Panel -->
-    <div class="edit-panel" id="singleEditPanel">
+    <div class="edit-panel" id="singleEditPanel" role="dialog" aria-label="Edit LED item">
         <div class="panel-header">
-            <h3>Edit <span id="selectedLabel">6</span></h3>
-            <button class="close-btn" onclick="closeSinglePanel()">×</button>
+            <div class="panel-title-wrap">
+                <h3>Edit <span id="selectedLabel"></span></h3>
+                <span class="preview-pill" id="singleHexBadge">#F50057</span>
+            </div>
+            <button class="close-btn" onclick="closeSinglePanel()" aria-label="Close panel"
+                title="Close (Esc)">&times;</button>
         </div>
-        <div class="color-swatches">
-            <div class="swatch" style="background: #f50057;" onclick="selectColor('#f50057', this)"></div>
-            <div class="swatch" style="background: #3b82f6;" onclick="selectColor('#3b82f6', this)"></div>
-            <div class="swatch" style="background: #10b981;" onclick="selectColor('#10b981', this)"></div>
-            <div class="swatch" style="background: #f59e0b;" onclick="selectColor('#f59e0b', this)"></div>
-            <div class="swatch" style="background: #8b5cf6;" onclick="selectColor('#8b5cf6', this)"></div>
-            <div class="swatch" style="background: #ffffff; border: 2px solid #ccc;" onclick="selectColor('#ffffff', this)"></div>
-            <div class="custom-color-wrapper" id="customColorWrapper" onclick="document.getElementById('colorPicker').click()">
-                <input type="color" id="colorPicker" value="#f50057" onchange="handleCustomColor(this.value)">
+
+        <div class="panel-body-row">
+            <div class="color-swatches">
+                <button type="button" class="swatch" data-color="#f50057" style="background: #f50057;"
+                    onclick="selectColor('#f50057', this)" aria-label="Pink"></button>
+                <button type="button" class="swatch" data-color="#3b82f6" style="background: #3b82f6;"
+                    onclick="selectColor('#3b82f6', this)" aria-label="Blue"></button>
+                <button type="button" class="swatch" data-color="#10b981" style="background: #10b981;"
+                    onclick="selectColor('#10b981', this)" aria-label="Emerald"></button>
+                <button type="button" class="swatch" data-color="#f59e0b" style="background: #f59e0b;"
+                    onclick="selectColor('#f59e0b', this)" aria-label="Amber"></button>
+                <button type="button" class="swatch" data-color="#8b5cf6" style="background: #8b5cf6;"
+                    onclick="selectColor('#8b5cf6', this)" aria-label="Violet"></button>
+                <button type="button" class="swatch" data-color="#06b6d4" style="background: #06b6d4;"
+                    onclick="selectColor('#06b6d4', this)" aria-label="Cyan"></button>
+                <button type="button" class="swatch swatch-white" data-color="#ffffff" style="background: #ffffff;"
+                    onclick="selectColor('#ffffff', this)" aria-label="White"></button>
+                <div class="custom-color-wrapper" id="customColorWrapper" title="Custom color"
+                    onclick="document.getElementById('colorPicker').click()">
+                    <input type="color" class="hidden-color-input" id="colorPicker" value="#f50057"
+                        oninput="handleCustomColor(this.value)" onchange="handleCustomColor(this.value)">
+                </div>
+            </div>
+
+            <div class="event-input-group" id="eventGroup">
+                <input type="text" class="event-input" id="eventInput"
+                    placeholder="Add event or remark... (Press Enter to save)" maxlength="140">
+                <button type="button" class="clear-input-btn" onclick="clearEventInput()" aria-label="Clear remark text"
+                    title="Clear text">&times;</button>
+            </div>
+
+            <div class="action-buttons">
+                <button type="button" class="btn btn-off" id="turnOffBtn" onclick="turnOffLed()">Turn Off</button>
+                <button type="button" class="btn btn-save" id="saveBtn" onclick="saveLedData()">Save</button>
             </div>
         </div>
-        <div id="eventGroup" style="flex: 1; display: flex;">
-            <input type="text" class="event-input" id="eventInput" placeholder="Add event/remark...">
-        </div>
-        <div class="action-buttons">
-            <button class="btn btn-off" onclick="turnOffLed()">Clear</button>
-            <button class="btn btn-save" onclick="saveLedData()">Save</button>
-        </div>
+
+        <div class="recent-colors-row" id="singleRecentColors" hidden></div>
     </div>
 
-    <!-- Bulk Edit Panel -->
-    <div class="edit-panel" id="bulkEditPanel">
+    <!-- Bulk Edit / Brush Paint Panel -->
+    <div class="edit-panel" id="bulkEditPanel" role="dialog" aria-label="Bulk edit LED items">
         <div class="panel-header">
-            <h3><span id="bulkCount">0</span> Items Selected</h3>
-            <button class="close-btn" onclick="toggleMultiSelect(false)">×</button>
+            <div class="panel-title-wrap">
+                <h3 id="bulkPanelTitle"><span id="bulkCount">0</span> Items Selected</h3>
+                <span class="preview-pill" id="bulkHexBadge">#F50057</span>
+            </div>
+            <button class="close-btn" onclick="exitSelectionOrPaint()" aria-label="Exit multi-select" title="Exit (Esc)">&times;</button>
         </div>
-        <div class="color-swatches">
-            <div class="swatch" style="background: #f50057;" onclick="selectBulkColor('#f50057', this)"></div>
-            <div class="swatch" style="background: #3b82f6;" onclick="selectBulkColor('#3b82f6', this)"></div>
-            <div class="swatch" style="background: #10b981;" onclick="selectBulkColor('#10b981', this)"></div>
-            <div class="swatch" style="background: #f59e0b;" onclick="selectBulkColor('#f59e0b', this)"></div>
-            <div class="swatch" style="background: #8b5cf6;" onclick="selectBulkColor('#8b5cf6', this)"></div>
-            <div class="swatch" style="background: #ffffff; border: 2px solid #ccc;" onclick="selectBulkColor('#ffffff', this)"></div>
-            <div class="custom-color-wrapper" onclick="document.getElementById('bulkColorPicker').click()">
-                <input type="color" id="bulkColorPicker" value="#f50057" onchange="handleBulkCustomColor(this.value)">
+
+        <div class="panel-body-row">
+            <div class="color-swatches">
+                <button type="button" class="swatch" data-color="#f50057" style="background: #f50057;"
+                    onclick="selectBulkColor('#f50057', this)" aria-label="Pink"></button>
+                <button type="button" class="swatch" data-color="#3b82f6" style="background: #3b82f6;"
+                    onclick="selectBulkColor('#3b82f6', this)" aria-label="Blue"></button>
+                <button type="button" class="swatch" data-color="#10b981" style="background: #10b981;"
+                    onclick="selectBulkColor('#10b981', this)" aria-label="Emerald"></button>
+                <button type="button" class="swatch" data-color="#f59e0b" style="background: #f59e0b;"
+                    onclick="selectBulkColor('#f59e0b', this)" aria-label="Amber"></button>
+                <button type="button" class="swatch" data-color="#8b5cf6" style="background: #8b5cf6;"
+                    onclick="selectBulkColor('#8b5cf6', this)" aria-label="Violet"></button>
+                <button type="button" class="swatch" data-color="#06b6d4" style="background: #06b6d4;"
+                    onclick="selectBulkColor('#06b6d4', this)" aria-label="Cyan"></button>
+                <button type="button" class="swatch swatch-white" data-color="#ffffff" style="background: #ffffff;"
+                    onclick="selectBulkColor('#ffffff', this)" aria-label="White"></button>
+                <div class="custom-color-wrapper" title="Custom color"
+                    onclick="document.getElementById('bulkColorPicker').click()">
+                    <input type="color" class="hidden-color-input" id="bulkColorPicker" value="#f50057"
+                        oninput="handleBulkCustomColor(this.value)" onchange="handleBulkCustomColor(this.value)">
+                </div>
+            </div>
+
+            <div class="event-input-group bulk-note-group">
+                <input type="text" class="event-input" id="bulkEventInput"
+                    placeholder="Optional remark for selected (blank = keep existing)" maxlength="140">
+            </div>
+
+            <div class="action-buttons bulk-actions-wrap">
+                <button type="button" class="btn btn-bulk-clear" onclick="selectWeekdaysInMonth()">Weekdays</button>
+                <button type="button" class="btn btn-bulk-clear" onclick="selectWeekendsInMonth()">Weekends</button>
+                <button type="button" class="btn btn-bulk-clear" onclick="selectAllDatesInMonth()">All Dates</button>
+                <button type="button" class="btn btn-bulk-clear" onclick="selectAllVisible()">Select All</button>
+                <button type="button" class="btn btn-bulk-clear" onclick="clearSelection()">Deselect</button>
+                <button type="button" class="btn btn-danger" id="bulkTurnOffBtn" onclick="applyBulkTurnOff()">Turn
+                    Off</button>
+                <button type="button" class="btn btn-bulk-select" id="bulkApplyBtn"
+                    onclick="applyBulkColor()">Apply</button>
             </div>
         </div>
-        <div class="action-buttons" style="flex: 1; justify-content: flex-end;">
-            <button class="btn btn-bulk-clear" onclick="selectAllVisible()">Select All</button>
-            <button class="btn btn-bulk-clear" onclick="clearSelection()">Clear</button>
-            <button class="btn btn-bulk-select" onclick="applyBulkColor()">Apply Color</button>
+
+        <div class="recent-colors-row" id="bulkRecentColors" hidden></div>
+    </div>
+
+    <!-- Scenes & Tools Studio Modal -->
+    <div class="modal-backdrop" id="studioModal" role="dialog" aria-modal="true" aria-labelledby="studioTitle">
+        <div class="modal-card studio-modal-card">
+            <div class="studio-header">
+                <h2 class="modal-title" id="studioTitle" style="margin: 0;">LED Scenes &amp; Smart Tools</h2>
+                <button type="button" class="close-btn" onclick="closeStudioModal()" aria-label="Close studio">&times;</button>
+            </div>
+
+            <div class="studio-tabs" role="tablist">
+                <button type="button" class="studio-tab active" data-studio="scenes" onclick="switchStudioTab('scenes', this)">Scenes</button>
+                <button type="button" class="studio-tab" data-studio="gradient" onclick="switchStudioTab('gradient', this)">Countdown Gradient</button>
+                <button type="button" class="studio-tab" data-studio="recurring" onclick="switchStudioTab('recurring', this)">Recurring Fill</button>
+                <button type="button" class="studio-tab" data-studio="backup" onclick="switchStudioTab('backup', this)">Import &amp; Backup</button>
+            </div>
+
+            <!-- Tab 1: Scenes -->
+            <div class="studio-pane" id="studioPaneScenes">
+                <div class="scene-grid" id="sceneGrid"></div>
+                <div class="backup-box">
+                    <h4>Save Current Month as Custom Scene</h4>
+                    <p>Snapshot the current month's active lights and weekday colors so you can re-apply them anytime.</p>
+                    <div class="studio-actions-row" style="justify-content: flex-start;">
+                        <input type="text" class="event-input" id="customSceneName" placeholder="Scene name (e.g. Exam Sprint)" maxlength="40" style="min-width: 200px;">
+                        <button type="button" class="btn btn-save" onclick="saveCurrentMonthAsScene()">Save Scene</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Countdown Gradient -->
+            <div class="studio-pane" id="studioPaneGradient" hidden>
+                <div class="studio-form-grid">
+                    <div class="studio-field">
+                        <label for="gradStartDate">Start Date</label>
+                        <input type="date" id="gradStartDate">
+                    </div>
+                    <div class="studio-field">
+                        <label for="gradEndDate">Target / End Date</label>
+                        <input type="date" id="gradEndDate">
+                    </div>
+                    <div class="studio-field">
+                        <label for="gradStartColor">Start Color</label>
+                        <input type="color" id="gradStartColor" value="#3b82f6" oninput="updateGradientPreview()">
+                    </div>
+                    <div class="studio-field">
+                        <label for="gradEndColor">Target Color</label>
+                        <input type="color" id="gradEndColor" value="#f50057" oninput="updateGradientPreview()">
+                    </div>
+                </div>
+                <div class="studio-field" style="margin-bottom: 12px;">
+                    <label for="gradNote">Target Day Remark (optional)</label>
+                    <input type="text" id="gradNote" placeholder="e.g. Launch Day!" maxlength="140">
+                </div>
+                <div class="gradient-preview-strip" id="gradPreviewStrip"></div>
+                <div class="studio-actions-row">
+                    <button type="button" class="btn btn-save" id="applyGradientBtn" onclick="applyCountdownGradient()">Apply Gradient</button>
+                </div>
+            </div>
+
+            <!-- Tab 3: Recurring Fill -->
+            <div class="studio-pane" id="studioPaneRecurring" hidden>
+                <div class="studio-form-grid">
+                    <div class="studio-field">
+                        <label for="recurRule">Pattern (Current Year)</label>
+                        <select id="recurRule">
+                            <option value="day-5">Every Friday</option>
+                            <option value="day-6">Every Saturday</option>
+                            <option value="day-0">Every Sunday</option>
+                            <option value="day-1">Every Monday</option>
+                            <option value="first-of-month">1st of Every Month</option>
+                            <option value="fifteenth-of-month">15th of Every Month</option>
+                        </select>
+                    </div>
+                    <div class="studio-field">
+                        <label for="recurColor">LED Color</label>
+                        <input type="color" id="recurColor" value="#8b5cf6">
+                    </div>
+                </div>
+                <div class="studio-field" style="margin-bottom: 14px;">
+                    <label for="recurNote">Shared Event Remark (optional)</label>
+                    <input type="text" id="recurNote" placeholder="e.g. Payday / Weekly Sync" maxlength="140">
+                </div>
+                <div class="studio-actions-row">
+                    <button type="button" class="btn btn-save" id="applyRecurringBtn" onclick="applyRecurringRule()">Apply to Year</button>
+                </div>
+            </div>
+
+            <!-- Tab 4: Import & Backup -->
+            <div class="studio-pane" id="studioPaneBackup" hidden>
+                <div class="backup-box">
+                    <h4>Export JSON Backup</h4>
+                    <p>Download all active LEDs, colors, and event remarks as a portable JSON file.</p>
+                    <button type="button" class="btn btn-bulk-select" onclick="exportDatabaseJson()">Download JSON Backup</button>
+                </div>
+                <div class="backup-box">
+                    <h4>Restore from JSON Backup</h4>
+                    <p>Import a previously exported JSON backup file to restore LEDs and remarks.</p>
+                    <input type="file" id="jsonImportInput" accept=".json,application/json" onchange="handleJsonImport(event)">
+                </div>
+                <div class="backup-box">
+                    <h4>Import Calendar (.ics) Events</h4>
+                    <p>Select an .ics calendar file to highlight matching dates with their event titles.</p>
+                    <div class="studio-form-grid" style="margin-bottom: 10px;">
+                        <div class="studio-field">
+                            <label for="icsColor">Event LED Color</label>
+                            <input type="color" id="icsColor" value="#10b981">
+                        </div>
+                        <div class="studio-field">
+                            <label for="icsFileInput">.ICS File</label>
+                            <input type="file" id="icsFileInput" accept=".ics,text/calendar" onchange="handleIcsImport(event)">
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <script src="app.js"></script>
 </body>
+
 </html>

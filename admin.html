@@ -4,114 +4,143 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel - Database Monitor</title>
+    <link rel="stylesheet" href="style.css">
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-    <style>
-        :root {
-            --bg-body: #f3f4f6; --card-bg: #ffffff; --text-main: #111827;
-            --text-muted: #6b7280; --accent-red: #f50057; --border-color: #e5e7eb;
-            --hover-bg: #f9fafb; --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-            --table-header: #f9fafb; --input-bg: #ffffff;
-        }
-        [data-theme="dark"] {
-            --bg-body: #121212; --card-bg: #1e1e1e; --text-main: #f9fafb;
-            --text-muted: #9ca3af; --accent-red: #ff4081; --border-color: #2d2d2d;
-            --hover-bg: #2d2d2d; --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-            --table-header: #181818; --input-bg: #2d2d2d;
-        }
-        * { box-sizing: border-box; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-body); color: var(--text-main); margin: 0; padding: 40px 20px; min-height: 100vh; transition: 0.4s; }
-        .admin-container { max-width: 1000px; margin: 0 auto; background: var(--card-bg); border-radius: 20px; box-shadow: var(--shadow); padding: 30px; }
-        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--border-color); }
-        .admin-header h1 { margin: 0; font-size: 24px; font-weight: 600; }
-        .header-controls { display: flex; gap: 15px; align-items: center; }
-        .status-badge { background: #10b981; color: white; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
-        .status-badge.disconnected { background: #ef4444; }
-        .status-badge::before { content: ''; width: 8px; height: 8px; background: white; border-radius: 50%; animation: pulse 1.5s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
-        .refresh-btn { background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; }
-        .refresh-btn:hover { background: var(--hover-bg); }
-        .page-link { display: inline-flex; align-items: center; text-decoration: none; }
-        .table-container { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; text-align: left; }
-        th, td { padding: 15px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
-        th { background-color: var(--table-header); font-size: 13px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
-        tr:hover td { background-color: var(--hover-bg); }
-        .color-picker-input { width: 40px; height: 40px; border: none; border-radius: 50%; cursor: pointer; padding: 0; background: none; overflow: hidden; }
-        .color-picker-input::-webkit-color-swatch-wrapper { padding: 0; }
-        .color-picker-input::-webkit-color-swatch { border: 2px solid var(--border-color); border-radius: 50%; }
-        .text-input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-main); font-size: 14px; outline: none; }
-        .text-input:focus { border-color: var(--text-muted); }
-        .action-btn { padding: 8px 16px; border-radius: 6px; border: none; font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.2s; }
-        .btn-delete { background-color: #ef4444; color: white; }
-        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); font-style: italic; }
-        .btn-delete:disabled { opacity: 0.4; cursor: not-allowed; }
-        .btn-delete-selected { background-color: #ef4444; color: white; padding: 9px 16px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
-        .btn-delete-selected:disabled { opacity: 0.4; cursor: not-allowed; }
-        .check-col { width: 40px; text-align: center; }
-        .check-col input { width: 18px; height: 18px; cursor: pointer; }
-        tr.row-selected td { background-color: rgba(239, 68, 68, 0.08); }
-        .theme-toggle { position: fixed; top: 20px; right: 20px; background: var(--card-bg); border: 1px solid var(--border-color); color: var(--text-main); width: 44px; height: 44px; border-radius: 50%; cursor: pointer; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; font-size: 20px; }
-    </style>
 </head>
 <body>
-    <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">🌙</button>
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-    <div class="admin-container">
-        <div class="admin-header">
-            <h1>Database Monitor</h1>
-            <div class="header-controls">
-                <a class="refresh-btn page-link" href="index.html">Calendar Interface</a>
-                <button class="btn-delete-selected" id="deleteSelectedBtn" onclick="deleteSelected()" disabled>🗑 Delete Selected (0)</button>
-                <button class="refresh-btn" onclick="fetchAllData()">↻ Refresh</button>
-                <div class="status-badge" id="ws-status">Connected</div>
+    <div class="app-shell admin-shell">
+        <header class="top-bar">
+            <div class="brand-group">
+                <div class="brand-mark" aria-hidden="true">⚡</div>
+                <div>
+                    <h1 class="brand-title">Database Monitor</h1>
+                    <div class="brand-subtitle">Manage active LED records &amp; event remarks</div>
+                </div>
             </div>
-        </div>
 
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th class="check-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this.checked)" title="Select all"></th>
-                        <th>Type</th>
-                        <th>Date / Month</th>
-                        <th>Color</th>
-                        <th>Event Remark</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="adminTableBody">
-                    <tr><td colspan="6" class="empty-state">Loading data...</td></tr>
-                </tbody>
-            </table>
+            <div class="top-actions">
+                <div class="status-badge connecting" id="healthStatus" title="Backend &amp; MongoDB health">DB Checking...</div>
+                <div class="status-badge connecting" id="ws-status">Connecting...</div>
+                <a class="pill-btn" href="index.html">Calendar Interface</a>
+                <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" aria-label="Toggle color theme" title="Toggle color theme">🌙</button>
+            </div>
+        </header>
+
+        <section class="stats-grid" aria-label="Database summary">
+            <div class="stat-card">
+                <div class="stat-label">Active LEDs</div>
+                <div class="stat-value" id="statTotal">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Dates</div>
+                <div class="stat-value" id="statDates">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Days</div>
+                <div class="stat-value" id="statDays">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Months</div>
+                <div class="stat-value" id="statMonths">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">With Remarks</div>
+                <div class="stat-value" id="statNotes">0</div>
+            </div>
+        </section>
+
+        <main class="admin-card">
+            <div class="admin-toolbar">
+                <div class="toolbar-left">
+                    <input
+                        type="search"
+                        class="search-input"
+                        id="searchInput"
+                        placeholder="Search date, key, or remark..."
+                        aria-label="Search records"
+                    >
+                    <div class="filter-pills" role="tablist" aria-label="Filter by type">
+                        <button type="button" class="filter-pill active" data-filter="all" onclick="setTypeFilter('all', this)">All</button>
+                        <button type="button" class="filter-pill" data-filter="date" onclick="setTypeFilter('date', this)">Dates</button>
+                        <button type="button" class="filter-pill" data-filter="day" onclick="setTypeFilter('day', this)">Days</button>
+                        <button type="button" class="filter-pill" data-filter="month" onclick="setTypeFilter('month', this)">Months</button>
+                    </div>
+                </div>
+
+                <div class="toolbar-right">
+                    <select class="sort-select" id="sortSelect" aria-label="Sort records" onchange="applySortAndFilters()">
+                        <option value="newest">Sort: Newest Updated</option>
+                        <option value="key-asc">Sort: Date / Key</option>
+                        <option value="notes-first">Sort: With Remarks First</option>
+                        <option value="type">Sort: Type</option>
+                    </select>
+                    <button class="pill-btn" onclick="exportAdminJson()">Export JSON</button>
+                    <button class="btn-delete-selected" id="deleteSelectedBtn" onclick="deleteSelected()" disabled>Delete Selected (0)</button>
+                    <button class="pill-btn" id="refreshBtn" onclick="fetchAllData()">&#8635; Refresh</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="check-col">
+                                <input type="checkbox" id="selectAll" onchange="toggleSelectAll(this.checked)" title="Select all visible rows" aria-label="Select all visible rows">
+                            </th>
+                            <th>Type</th>
+                            <th>Date / Label</th>
+                            <th>Color</th>
+                            <th>Event Remark</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <tr><td colspan="6" class="empty-state">Loading data...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom Confirmation Modal -->
+    <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="modal-card">
+            <h2 class="modal-title" id="confirmTitle">Confirm Deletion</h2>
+            <p class="modal-body" id="confirmMessage"></p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-off" onclick="closeConfirmModal()">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmProceedBtn">Delete</button>
+            </div>
         </div>
     </div>
 
     <script>
         // Same server that serves this page (works on phone, PC, Render or localhost). Falls back to Render if the file is opened directly.
         const SERVER_URL = (location.protocol === 'file:') ? 'https://digital-calendar-wvzc.onrender.com' : location.origin;
-        const socket = io(SERVER_URL);
         const tbody = document.getElementById('adminTableBody');
         const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        const EMPTY_HTML = '<tr><td colspan="6" class="empty-state">No active LEDs in the database.</td></tr>';
+        const EMPTY_HTML = '<tr data-empty="true"><td colspan="6" class="empty-state">No active LEDs in the database.</td></tr>';
+        const NO_MATCH_HTML = '<tr data-empty="true"><td colspan="6" class="empty-state">No records match the current filter.</td></tr>';
 
-        // ---------- Socket ----------
-        socket.on('connect', () => {
-            const el = document.getElementById('ws-status');
-            el.innerText = "Connected";
-            el.classList.remove('disconnected');
-            socket.emit('request_all_data');
-        });
-        socket.on('disconnect', () => {
-            const el = document.getElementById('ws-status');
-            el.innerText = "Disconnected";
-            el.classList.add('disconnected');
-        });
-        socket.on('led_updated', (led) => updateTableRow(led));
-        socket.on('bulk_data', (data) => renderTable(data));
-        socket.on('leds_deleted', (dateStrings) => {
-            dateStrings.forEach(removeRow);
-            refreshAfterRemoval();
-        });
+        let activeTypeFilter = 'all';
+        let searchQuery = '';
+        let pendingDeleteIds = null;
+
+        // ---------- Toasts ----------
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.animation = 'toastOut 0.25s ease forwards';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
 
         // ---------- Theme ----------
         function toggleTheme() {
@@ -119,14 +148,50 @@
             const newTheme = html.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
             html.setAttribute('data-theme', newTheme);
             localStorage.setItem('calendarTheme', newTheme);
-            document.getElementById('themeBtn').innerText = newTheme === 'dark' ? '☀️' : '🌙';
+            document.getElementById('themeBtn').textContent = newTheme === 'dark' ? '☀️' : '🌙';
         }
         const savedTheme = localStorage.getItem('calendarTheme') || 'light';
         document.documentElement.setAttribute('data-theme', savedTheme);
-        document.getElementById('themeBtn').innerText = savedTheme === 'dark' ? '☀️' : '🌙';
+        document.getElementById('themeBtn').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+
+        // ---------- Socket ----------
+        function setWsStatus(state, label) {
+            const el = document.getElementById('ws-status');
+            if (!el) return;
+            el.classList.remove('connecting', 'disconnected');
+            if (state === 'connecting') el.classList.add('connecting');
+            else if (state === 'disconnected') el.classList.add('disconnected');
+            el.textContent = label;
+        }
+
+        if (typeof io !== 'undefined') {
+            const socket = io(SERVER_URL);
+            socket.on('connect', () => {
+                setWsStatus('connected', 'Connected');
+                checkServerHealth();
+                socket.emit('request_all_data');
+            });
+            socket.on('disconnect', () => {
+                setWsStatus('disconnected', 'Disconnected');
+            });
+            socket.on('connect_error', () => {
+                setWsStatus('disconnected', 'Disconnected');
+            });
+            socket.io.on('reconnect_attempt', () => {
+                setWsStatus('connecting', 'Reconnecting...');
+            });
+            socket.on('led_updated', (led) => updateTableRow(led));
+            socket.on('bulk_data', (data) => renderTable(data));
+            socket.on('leds_deleted', (dateStrings) => {
+                if (!Array.isArray(dateStrings)) return;
+                dateStrings.forEach(removeRow);
+                refreshAfterMutation();
+            });
+        } else {
+            setWsStatus('disconnected', 'Offline');
+        }
 
         // ---------- Helpers ----------
-        // When was this record last changed? (falls back to the time baked into the Mongo _id)
         function getTimestamp(led) {
             if (led.updatedAt) return new Date(led.updatedAt).getTime();
             if (led._id) return parseInt(led._id.substring(0, 8), 16) * 1000;
@@ -135,52 +200,179 @@
 
         function formatDateString(dateString, type) {
             if (type === 'day') {
-                return DAY_NAMES[parseInt(dateString.split('-')[1])] || dateString;
+                return DAY_NAMES[parseInt(dateString.split('-')[1], 10)] || dateString;
             }
             if (type === 'month') {
                 const [year, month] = dateString.split('-');
                 const names = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
-                return `${names[parseInt(month) - 1]} ${year}`;
+                return `${names[parseInt(month, 10) - 1] || month} ${year}`;
             }
             const [year, month, day] = dateString.split('-');
             const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-            return `${parseInt(day)} ${names[parseInt(month) - 1]} ${year}`;
+            return `${parseInt(day, 10)} ${names[parseInt(month, 10) - 1] || month} ${year}`;
         }
 
         function getRow(dateString) { return document.getElementById(`row-${dateString}`); }
         function allRows() { return Array.from(tbody.querySelectorAll('tr[data-ds]')); }
-        function checkedRows() { return allRows().filter(r => r.querySelector('.row-check').checked); }
+        function visibleRows() { return allRows().filter(r => r.style.display !== 'none'); }
+        function checkedVisibleRows() { return visibleRows().filter(r => r.querySelector('.row-check').checked); }
+
+        // ---------- Stats & Filtering ----------
+        function updateStats() {
+            const rows = allRows();
+            let dates = 0, days = 0, months = 0, notes = 0;
+            rows.forEach(r => {
+                if (r.dataset.type === 'date') dates++;
+                else if (r.dataset.type === 'day') days++;
+                else if (r.dataset.type === 'month') months++;
+                if ((r.dataset.note || '').trim() !== '') notes++;
+            });
+            document.getElementById('statTotal').textContent = rows.length;
+            document.getElementById('statDates').textContent = dates;
+            document.getElementById('statDays').textContent = days;
+            document.getElementById('statMonths').textContent = months;
+            document.getElementById('statNotes').textContent = notes;
+        }
+
+        function setTypeFilter(type, buttonEl) {
+            activeTypeFilter = type;
+            document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+            if (buttonEl) buttonEl.classList.add('active');
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const rows = allRows();
+            const q = searchQuery.trim().toLowerCase();
+
+            // Remove any existing placeholder row before re-evaluating
+            tbody.querySelectorAll('tr[data-empty]').forEach(el => el.remove());
+
+            let shownCount = 0;
+            rows.forEach(row => {
+                const matchesType = activeTypeFilter === 'all' || row.dataset.type === activeTypeFilter;
+                const haystack = `${row.dataset.label || ''} ${row.dataset.ds || ''} ${row.dataset.note || ''}`.toLowerCase();
+                const matchesSearch = !q || haystack.includes(q);
+                const show = matchesType && matchesSearch;
+
+                row.style.display = show ? '' : 'none';
+                if (!show) {
+                    const cb = row.querySelector('.row-check');
+                    if (cb) cb.checked = false;
+                } else {
+                    shownCount++;
+                }
+            });
+
+            if (rows.length === 0) {
+                tbody.insertAdjacentHTML('beforeend', EMPTY_HTML);
+            } else if (shownCount === 0) {
+                tbody.insertAdjacentHTML('beforeend', NO_MATCH_HTML);
+            }
+
+            updateSelectionUI();
+        }
+
+        async function checkServerHealth() {
+            const el = document.getElementById('healthStatus');
+            if (!el) return;
+            try {
+                const res = await fetch(`${SERVER_URL}/health`);
+                const data = await res.json();
+                el.classList.remove('connecting', 'disconnected');
+                if (res.ok && data.database === 'Connected') {
+                    el.textContent = 'DB Connected';
+                } else {
+                    el.classList.add('disconnected');
+                    el.textContent = `DB ${data.database || 'Error'}`;
+                }
+            } catch {
+                el.classList.remove('connecting');
+                el.classList.add('disconnected');
+                el.textContent = 'Server Offline';
+            }
+        }
+
+        function exportAdminJson() {
+            const records = allRows().map(r => ({
+                dateString: r.dataset.ds,
+                type: r.dataset.type,
+                color: r.dataset.color,
+                isOn: true,
+                eventNote: r.dataset.note || ''
+            }));
+            const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `led-database-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${records.length} records`, 'success');
+        }
+
+        function applySortAndFilters() {
+            const mode = document.getElementById('sortSelect')?.value || 'newest';
+            const rows = allRows();
+            if (rows.length > 1) {
+                rows.sort((a, b) => {
+                    if (mode === 'key-asc') return a.dataset.ds.localeCompare(b.dataset.ds);
+                    if (mode === 'type') return a.dataset.type.localeCompare(b.dataset.type) || a.dataset.ds.localeCompare(b.dataset.ds);
+                    if (mode === 'notes-first') {
+                        const aHas = (a.dataset.note || '').trim() !== '' ? 0 : 1;
+                        const bHas = (b.dataset.note || '').trim() !== '' ? 0 : 1;
+                        return aHas - bHas || Number(b.dataset.ts || 0) - Number(a.dataset.ts || 0);
+                    }
+                    return Number(b.dataset.ts || 0) - Number(a.dataset.ts || 0);
+                });
+                rows.forEach(r => tbody.appendChild(r));
+            }
+            applyFilters();
+        }
 
         // ---------- Data loading ----------
         async function fetchAllData() {
+            const refreshBtn = document.getElementById('refreshBtn');
+            if (refreshBtn) refreshBtn.disabled = true;
+            checkServerHealth();
             try {
                 const response = await fetch(`${SERVER_URL}/api/get-state`);
-                renderTable(await response.json());
+                const data = await response.json();
+                if (!response.ok || !Array.isArray(data)) {
+                    throw new Error(data.error || `HTTP ${response.status}`);
+                }
+                renderTable(data);
             } catch (error) {
-                tbody.innerHTML = '<tr><td colspan="6" class="empty-state" style="color: #ef4444;">Failed to connect. Is server running?</td></tr>';
+                tbody.innerHTML = `<tr data-empty="true"><td colspan="6" class="empty-state" style="color: #ef4444;">Failed to load data: ${error.message}</td></tr>`;
+                updateStats();
+                updateSelectionUI();
+            } finally {
+                if (refreshBtn) refreshBtn.disabled = false;
             }
         }
 
         function renderTable(data) {
             tbody.innerHTML = '';
-            if (!data || data.length === 0) {
-                tbody.innerHTML = EMPTY_HTML;
-            } else {
-                // Most recently changed first
+            if (Array.isArray(data) && data.length > 0) {
                 data.sort((a, b) => getTimestamp(b) - getTimestamp(a));
                 data.forEach(led => tbody.appendChild(createRow(led)));
             }
-            updateSelectionUI();
+            refreshAfterMutation();
         }
 
-        // ---------- Rows (built with DOM APIs, so quotes in notes can't break anything) ----------
+        // ---------- Rows ----------
         function createRow(led) {
+            const formattedLabel = formatDateString(led.dateString, led.type);
+            const normalizedColor = (led.color && led.color !== '#000000') ? led.color.toLowerCase() : '#ffffff';
+
             const tr = document.createElement('tr');
             tr.id = `row-${led.dateString}`;
             tr.dataset.ds = led.dateString;
             tr.dataset.type = led.type;
-            tr.dataset.color = led.color;
+            tr.dataset.color = normalizedColor;
             tr.dataset.note = led.eventNote || '';
+            tr.dataset.label = formattedLabel;
+            tr.dataset.ts = String(getTimestamp(led));
 
             // checkbox
             const tdCheck = document.createElement('td');
@@ -188,79 +380,119 @@
             const check = document.createElement('input');
             check.type = 'checkbox';
             check.className = 'row-check';
+            check.setAttribute('aria-label', `Select ${formattedLabel}`);
             check.onchange = updateSelectionUI;
             tdCheck.appendChild(check);
 
-            // type
+            // type badge
             const tdType = document.createElement('td');
-            const strong = document.createElement('strong');
-            strong.textContent = led.type.charAt(0).toUpperCase() + led.type.slice(1);
-            tdType.appendChild(strong);
+            const badge = document.createElement('span');
+            badge.className = `type-badge type-${led.type}`;
+            badge.textContent = led.type.charAt(0).toUpperCase() + led.type.slice(1);
+            tdType.appendChild(badge);
 
-            // date
+            // date + raw key
             const tdDate = document.createElement('td');
-            tdDate.textContent = formatDateString(led.dateString, led.type);
+            const dateMain = document.createElement('div');
+            dateMain.className = 'date-cell-main';
+            dateMain.textContent = formattedLabel;
+            const dateSub = document.createElement('div');
+            dateSub.className = 'date-cell-sub';
+            dateSub.textContent = led.dateString;
+            tdDate.append(dateMain, dateSub);
 
-            // color
+            // color + hex
             const tdColor = document.createElement('td');
+            const colorWrap = document.createElement('div');
+            colorWrap.className = 'color-cell-wrap';
+
             const colorInput = document.createElement('input');
             colorInput.type = 'color';
             colorInput.className = 'color-picker-input';
-            colorInput.value = led.color !== '#000000' ? led.color : '#ffffff';
+            colorInput.value = normalizedColor;
+            colorInput.setAttribute('aria-label', `Color for ${formattedLabel}`);
+
+            const hexLabel = document.createElement('span');
+            hexLabel.className = 'hex-code';
+            hexLabel.textContent = normalizedColor.toUpperCase();
+
             colorInput.onchange = () => {
-                tr.dataset.color = colorInput.value;
-                updateDatabase(tr);
+                const prevColor = tr.dataset.color;
+                const nextColor = colorInput.value.toLowerCase();
+                tr.dataset.color = nextColor;
+                hexLabel.textContent = nextColor.toUpperCase();
+                updateDatabase(tr, () => {
+                    tr.dataset.color = prevColor;
+                    colorInput.value = prevColor;
+                    hexLabel.textContent = prevColor.toUpperCase();
+                });
             };
-            tdColor.appendChild(colorInput);
+            colorWrap.append(colorInput, hexLabel);
+            tdColor.appendChild(colorWrap);
 
             // note
             const tdNote = document.createElement('td');
             const noteInput = document.createElement('input');
             noteInput.type = 'text';
             noteInput.className = 'text-input';
-            noteInput.placeholder = 'No remark...';
+            noteInput.placeholder = 'Add remark...';
+            noteInput.maxLength = 140;
             noteInput.value = led.eventNote || '';
+            noteInput.setAttribute('aria-label', `Event remark for ${formattedLabel}`);
             noteInput.onblur = () => {
-                if (noteInput.value === tr.dataset.note) return; // unchanged: don't touch the DB
-                tr.dataset.note = noteInput.value;
-                updateDatabase(tr);
+                const trimmed = noteInput.value.trim();
+                if (trimmed === tr.dataset.note) return;
+                const prevNote = tr.dataset.note;
+                noteInput.value = trimmed;
+                tr.dataset.note = trimmed;
+                updateStats();
+                updateDatabase(tr, () => {
+                    tr.dataset.note = prevNote;
+                    noteInput.value = prevNote;
+                    updateStats();
+                });
             };
-            noteInput.onkeydown = (e) => { if (e.key === 'Enter') noteInput.blur(); };
+            noteInput.onkeydown = (e) => {
+                if (e.key === 'Enter') noteInput.blur();
+            };
             tdNote.appendChild(noteInput);
 
             // delete
             const tdAction = document.createElement('td');
             const delBtn = document.createElement('button');
+            delBtn.type = 'button';
             delBtn.className = 'action-btn btn-delete';
             delBtn.textContent = 'Delete';
-            delBtn.onclick = () => deleteLeds([led.dateString]);
+            delBtn.onclick = () => promptDeleteLeds([led.dateString]);
             tdAction.appendChild(delBtn);
 
             tr.append(tdCheck, tdType, tdDate, tdColor, tdNote, tdAction);
             return tr;
         }
 
-        // Live update from the server: new/changed items jump to the TOP
         function updateTableRow(led) {
+            if (!led || !led.dateString) return;
             const existing = getRow(led.dateString);
 
             if (!led.isOn) {
-                if (existing) { existing.remove(); refreshAfterRemoval(); }
+                if (existing) existing.remove();
+                refreshAfterMutation();
                 return;
             }
 
-            if (tbody.querySelector('.empty-state')) tbody.innerHTML = '';
-
             if (existing) {
-                existing.dataset.color = led.color;
+                const nextColor = (led.color && led.color !== '#000000') ? led.color.toLowerCase() : '#ffffff';
+                existing.dataset.color = nextColor;
                 existing.dataset.note = led.eventNote || '';
-                existing.querySelector('input[type="color"]').value = led.color !== '#000000' ? led.color : '#ffffff';
+                existing.dataset.ts = String(getTimestamp(led));
+                existing.querySelector('input[type="color"]').value = nextColor;
+                existing.querySelector('.hex-code').textContent = nextColor.toUpperCase();
                 existing.querySelector('input[type="text"]').value = led.eventNote || '';
-                tbody.prepend(existing);           // move (keeps its checkbox state)
+                tbody.prepend(existing);
             } else {
                 tbody.prepend(createRow(led));
             }
-            updateSelectionUI();
+            refreshAfterMutation();
         }
 
         function removeRow(dateString) {
@@ -268,24 +500,29 @@
             if (row) row.remove();
         }
 
-        function refreshAfterRemoval() {
-            if (allRows().length === 0) tbody.innerHTML = EMPTY_HTML;
-            updateSelectionUI();
+        function refreshAfterMutation() {
+            updateStats();
+            applySortAndFilters();
         }
 
         // ---------- Selection ----------
         function toggleSelectAll(checked) {
-            allRows().forEach(r => r.querySelector('.row-check').checked = checked);
+            visibleRows().forEach(r => {
+                r.querySelector('.row-check').checked = checked;
+            });
             updateSelectionUI();
         }
 
         function updateSelectionUI() {
-            const rows = allRows();
-            const selected = checkedRows();
-            rows.forEach(r => r.classList.toggle('row-selected', r.querySelector('.row-check').checked));
+            const rows = visibleRows();
+            const selected = checkedVisibleRows();
+
+            allRows().forEach(r => {
+                r.classList.toggle('row-selected', r.querySelector('.row-check').checked);
+            });
 
             const btn = document.getElementById('deleteSelectedBtn');
-            btn.innerText = `🗑 Delete Selected (${selected.length})`;
+            btn.textContent = `Delete Selected (${selected.length})`;
             btn.disabled = selected.length === 0;
 
             const all = document.getElementById('selectAll');
@@ -294,7 +531,7 @@
         }
 
         // ---------- Database actions ----------
-        async function updateDatabase(tr) {
+        async function updateDatabase(tr, onRevert) {
             const payload = {
                 dateString: tr.dataset.ds,
                 type: tr.dataset.type,
@@ -308,23 +545,44 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                if (!res.ok) throw new Error('Server error');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                showToast(`Updated ${tr.dataset.label}`, 'success');
             } catch (error) {
-                alert("Error updating database.");
+                if (typeof onRevert === 'function') onRevert();
+                showToast('Error updating database', 'error');
             }
         }
 
         function deleteSelected() {
-            const ids = checkedRows().map(r => r.dataset.ds);
-            if (ids.length) deleteLeds(ids);
+            const ids = checkedVisibleRows().map(r => r.dataset.ds);
+            if (ids.length) promptDeleteLeds(ids);
         }
 
-        // Permanently removes records from MongoDB
-        async function deleteLeds(dateStrings) {
-            const msg = dateStrings.length === 1
-                ? `Permanently delete ${formatDateString(dateStrings[0], getRow(dateStrings[0])?.dataset.type)} from the database?`
-                : `Permanently delete ${dateStrings.length} items from the database? This cannot be undone.`;
-            if (!confirm(msg)) return;
+        function promptDeleteLeds(dateStrings) {
+            pendingDeleteIds = dateStrings;
+            const modal = document.getElementById('confirmModal');
+            const msgEl = document.getElementById('confirmMessage');
+
+            if (dateStrings.length === 1) {
+                const row = getRow(dateStrings[0]);
+                const label = row?.dataset.label || dateStrings[0];
+                msgEl.textContent = `Permanently delete "${label}" from the database? This cannot be undone.`;
+            } else {
+                msgEl.textContent = `Permanently delete ${dateStrings.length} selected items from the database? This cannot be undone.`;
+            }
+            modal.classList.add('open');
+        }
+
+        function closeConfirmModal() {
+            pendingDeleteIds = null;
+            document.getElementById('confirmModal').classList.remove('open');
+        }
+
+        async function executeDeleteLeds() {
+            if (!pendingDeleteIds || pendingDeleteIds.length === 0) return;
+            const dateStrings = pendingDeleteIds;
+            const proceedBtn = document.getElementById('confirmProceedBtn');
+            proceedBtn.disabled = true;
 
             try {
                 const res = await fetch(`${SERVER_URL}/api/delete-leds`, {
@@ -332,13 +590,36 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ dateStrings })
                 });
-                if (!res.ok) throw new Error('Server error');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 dateStrings.forEach(removeRow);
-                refreshAfterRemoval();
+                refreshAfterMutation();
+                closeConfirmModal();
+                showToast(`Deleted ${dateStrings.length} ${dateStrings.length === 1 ? 'record' : 'records'}`, 'info');
             } catch (error) {
-                alert("Failed to delete. Is the server running (and restarted with the new code)?");
+                showToast('Failed to delete records from server', 'error');
+            } finally {
+                proceedBtn.disabled = false;
             }
         }
+
+        // ---------- Init ----------
+        checkServerHealth();
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            applyFilters();
+        });
+
+        document.getElementById('confirmProceedBtn').addEventListener('click', executeDeleteLeds);
+
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+            if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('confirmModal').classList.contains('open')) {
+                closeConfirmModal();
+            }
+        });
     </script>
 </body>
 </html>
